@@ -1,8 +1,11 @@
 
 import { Hono } from "hono";
 
-const app = new Hono<{ Bindings: Env }>();
+type Env = {
+  DB: D1Database;
+};
 
+const app = new Hono<{ Bindings: Env }>();
 // إنشاء جدول العملاء تلقائيًا
 async function prepareDB(db: D1Database) {
   await db.prepare(`
