@@ -733,12 +733,6 @@ function App() {
   );
 }
 
-const formGrid: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-  gap: "15px"
-};
-
 
 const formGrid: CSSProperties = {
   display: "grid",
@@ -788,12 +782,10 @@ const lineStyle: CSSProperties = {
   margin: "20px 0"
 };
 
-function messageStyle(message: string): CSSProperties {
-  return {
-    marginTop: "18px",
-    color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
-    fontWeight: "bold"
-  };
-}
+const messageStyle = (message: string): CSSProperties => ({
+  marginTop: "18px",
+  color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
+  fontWeight: "bold"
+});
 
 export default App;
