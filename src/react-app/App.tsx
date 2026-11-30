@@ -13,9 +13,21 @@ type Customer = {
   plate_number: string | null;
 };
 
+type Vehicle = {
+  id: number;
+  customer_id: number;
+  customer_name: string;
+  phone: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  plate_number: string | null;
+};
+
 function App() {
   const [activePage, setActivePage] = useState("الرئيسية");
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -24,6 +36,12 @@ function App() {
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [plateNumber, setPlateNumber] = useState("");
+
+  const [vehicleCustomerId, setVehicleCustomerId] = useState("");
+  const [vehicleMake, setVehicleMake] = useState("");
+  const [vehicleModel, setVehicleModel] = useState("");
+  const [vehicleYear, setVehicleYear] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
 
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -44,31 +62,50 @@ function App() {
   ];
 
   async function loadCustomers() {
-    setLoading(true);
-    setMessage("");
+    const response = await fetch("/api/customers");
+    const data = await response.json();
 
-    try {
-      const response = await fetch("/api/customers");
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.details || data.error || "تعذر تحميل العملاء");
-      }
-
-      setCustomers(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "تعذر الاتصال بقاعدة البيانات"
-      );
-    } finally {
-      setLoading(false);
+    if (!response.ok) {
+      throw new Error(data.details || data.error || "تعذر تحميل العملاء");
     }
+
+    setCustomers(Array.isArray(data) ? data : []);
+  }
+
+  async function loadVehicles() {
+    const response = await fetch("/api/vehicles");
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.details || data.error || "تعذر تحميل السيارات");
+    }
+
+    setVehicles(Array.isArray(data) ? data : []);
   }
 
   useEffect(() => {
-    if (activePage === "العملاء") {
-      loadCustomers();
+    async function loadPageData() {
+      if (activePage !== "العملاء" && activePage !== "السيارات") return;
+
+      setLoading(true);
+      setMessage("");
+
+      try {
+        await loadCustomers();
+
+        if (activePage === "السيارات") {
+          await loadVehicles();
+        }
+      } catch (error) {
+        setMessage(
+          error instanceof Error ? error.message : "تعذر تحميل البيانات"
+        );
+      } finally {
+        setLoading(false);
+      }
     }
+
+    loadPageData();
   }, [activePage]);
 
   async function addCustomer(e: FormEvent<HTMLFormElement>) {
@@ -111,13 +148,65 @@ function App() {
       setYear("");
       setPlateNumber("");
 
-      setMessage("تم حفظ العميل والسيارة بنجاح ✅");
-
       await loadCustomers();
+      setMessage("تم حفظ العميل والسيارة بنجاح ✅");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "تعذر حفظ العميل"
       );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function addVehicle(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!vehicleCustomerId) {
+      setMessage("من فضلك اختار العميل");
+      return;
+    }
+
+    if (!vehicleMake.trim() && !vehicleModel.trim() && !vehiclePlate.trim()) {
+      setMessage("اكتب بيانات السيارة");
+      return;
+    }
+
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_id: Number(vehicleCustomerId),
+          make: vehicleMake,
+          model: vehicleModel,
+          year: vehicleYear,
+          plate_number: vehiclePlate,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.details || result.error || "تعذر إضافة السيارة");
+      }
+
+      setVehicleCustomerId("");
+      setVehicleMake("");
+      setVehicleModel("");
+      setVehicleYear("");
+      setVehiclePlate("");
+
+      await loadVehicles();
+      setMessage("تمت إضافة السيارة بنجاح ✅");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "تعذر إضافة السيارة"
+      );
+    } finally {
       setLoading(false);
     }
   }
@@ -128,10 +217,16 @@ function App() {
       .includes(search.toLowerCase())
   );
 
+  const filteredVehicles = vehicles.filter((vehicle) =>
+    `${vehicle.customer_name || ""} ${vehicle.phone || ""} ${vehicle.make || ""} ${vehicle.model || ""} ${vehicle.plate_number || ""}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
+
   const stats = [
     { title: "إيرادات اليوم", value: "0 جنيه", icon: "💰" },
     { title: "مصروفات اليوم", value: "0 جنيه", icon: "📉" },
-    { title: "السيارات المستلمة", value: "0", icon: "🚘" },
+    { title: "السيارات المسجلة", value: String(vehicles.length), icon: "🚘" },
     { title: "العملاء", value: String(customers.length), icon: "👥" },
   ];
 
@@ -179,7 +274,11 @@ function App() {
           {menu.map((item) => (
             <button
               key={item.name}
-              onClick={() => setActivePage(item.name)}
+              onClick={() => {
+                setActivePage(item.name);
+                setSearch("");
+                setMessage("");
+              }}
               style={{
                 width: "100%",
                 display: "flex",
@@ -300,7 +399,7 @@ function App() {
             }}>
               <h3 style={{ marginTop: 0 }}>اختصارات سريعة</h3>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-                {["العملاء", "أوامر الشغل", "الفواتير", "المصروفات"].map((item) => (
+                {["العملاء", "السيارات", "أوامر الشغل", "الفواتير", "المصروفات"].map((item) => (
                   <button
                     key={item}
                     onClick={() => setActivePage(item)}
@@ -370,13 +469,9 @@ function App() {
                 </label>
               </div>
 
-              <hr style={{
-                border: 0,
-                borderTop: "1px solid #eee",
-                margin: "20px 0"
-              }} />
+              <hr style={lineStyle} />
 
-              <h3>بيانات السيارة</h3>
+              <h3>بيانات السيارة الأولى (اختياري)</h3>
 
               <div style={formGrid}>
                 <label>
@@ -428,21 +523,9 @@ function App() {
               </button>
             </form>
 
-            {message && (
-              <p style={{
-                marginTop: "18px",
-                color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
-                fontWeight: "bold"
-              }}>
-                {message}
-              </p>
-            )}
+            {message && <p style={messageStyle(message)}>{message}</p>}
 
-            <hr style={{
-              border: 0,
-              borderTop: "1px solid #eee",
-              margin: "25px 0"
-            }} />
+            <hr style={lineStyle} />
 
             <h3>قائمة العملاء ({customers.length})</h3>
 
@@ -456,29 +539,14 @@ function App() {
             {loading && <p>جاري تحميل البيانات...</p>}
 
             {!loading && filteredCustomers.length === 0 && (
-              <p style={{ color: "#8993a2" }}>
-                لا يوجد عملاء مسجلون حتى الآن.
-              </p>
+              <p style={{ color: "#8993a2" }}>لا يوجد عملاء مسجلون حتى الآن.</p>
             )}
 
             <div style={{ overflowX: "auto" }}>
-              <table style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                marginTop: "15px",
-                textAlign: "right"
-              }}>
+              <table style={tableStyle}>
                 <thead>
                   <tr style={{ background: "#f3f5f9" }}>
-                    {[
-                      "اسم العميل",
-                      "رقم الهاتف",
-                      "العنوان",
-                      "الماركة",
-                      "الموديل",
-                      "السنة",
-                      "رقم اللوحة"
-                    ].map((title) => (
+                    {["اسم العميل", "رقم الهاتف", "العنوان", "الماركة", "الموديل", "السنة", "رقم اللوحة"].map((title) => (
                       <th key={title} style={cellStyle}>{title}</th>
                     ))}
                   </tr>
@@ -501,7 +569,136 @@ function App() {
           </div>
         )}
 
-        {activePage !== "الرئيسية" && activePage !== "العملاء" && (
+        {activePage === "السيارات" && (
+          <div style={{
+            background: "white",
+            padding: "25px",
+            borderRadius: "12px",
+            marginTop: "25px"
+          }}>
+            <h2 style={{ marginTop: 0 }}>🚘 إدارة السيارات</h2>
+            <p style={{ color: "#8993a2" }}>
+              أضف سيارات جديدة للعملاء المسجلين، ويمكن للعميل امتلاك أكثر من سيارة.
+            </p>
+
+            <form onSubmit={addVehicle}>
+              <h3>إضافة سيارة جديدة</h3>
+
+              <div style={formGrid}>
+                <label>
+                  اختار صاحب السيارة *
+                  <select
+                    value={vehicleCustomerId}
+                    onChange={(e) => setVehicleCustomerId(e.target.value)}
+                    required
+                    style={inputStyle}
+                  >
+                    <option value="">-- اختار العميل --</option>
+                    {customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>
+                        {customer.name} {customer.phone ? `- ${customer.phone}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  ماركة السيارة
+                  <input
+                    value={vehicleMake}
+                    onChange={(e) => setVehicleMake(e.target.value)}
+                    placeholder="مثال: نيسان"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  موديل السيارة
+                  <input
+                    value={vehicleModel}
+                    onChange={(e) => setVehicleModel(e.target.value)}
+                    placeholder="مثال: قشقاي"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  سنة الصنع
+                  <input
+                    type="number"
+                    min="1900"
+                    max="2100"
+                    value={vehicleYear}
+                    onChange={(e) => setVehicleYear(e.target.value)}
+                    placeholder="مثال: 2022"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  رقم اللوحة
+                  <input
+                    value={vehiclePlate}
+                    onChange={(e) => setVehiclePlate(e.target.value)}
+                    placeholder="رقم لوحة السيارة"
+                    style={inputStyle}
+                  />
+                </label>
+              </div>
+
+              <button type="submit" disabled={loading} style={saveButton}>
+                {loading ? "جاري الحفظ..." : "إضافة السيارة"}
+              </button>
+            </form>
+
+            {message && <p style={messageStyle(message)}>{message}</p>}
+
+            <hr style={lineStyle} />
+
+            <h3>السيارات المسجلة ({vehicles.length})</h3>
+
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ابحث باسم العميل أو رقم اللوحة أو الموديل"
+              style={inputStyle}
+            />
+
+            {loading && <p>جاري تحميل السيارات...</p>}
+
+            {!loading && filteredVehicles.length === 0 && (
+              <p style={{ color: "#8993a2" }}>لا توجد سيارات مسجلة حتى الآن.</p>
+            )}
+
+            <div style={{ overflowX: "auto" }}>
+              <table style={tableStyle}>
+                <thead>
+                  <tr style={{ background: "#f3f5f9" }}>
+                    {["صاحب السيارة", "رقم الهاتف", "الماركة", "الموديل", "السنة", "رقم اللوحة"].map((title) => (
+                      <th key={title} style={cellStyle}>{title}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredVehicles.map((vehicle) => (
+                    <tr key={vehicle.id}>
+                      <td style={cellStyle}>{vehicle.customer_name || "-"}</td>
+                      <td style={cellStyle}>{vehicle.phone || "-"}</td>
+                      <td style={cellStyle}>{vehicle.make || "-"}</td>
+                      <td style={cellStyle}>{vehicle.model || "-"}</td>
+                      <td style={cellStyle}>{vehicle.year || "-"}</td>
+                      <td style={cellStyle}>{vehicle.plate_number || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activePage !== "الرئيسية" &&
+          activePage !== "العملاء" &&
+          activePage !== "السيارات" && (
           <div style={{
             background: "white",
             padding: "35px",
@@ -551,7 +748,8 @@ const inputStyle: CSSProperties = {
   marginBottom: "15px",
   border: "1px solid #dce1e8",
   borderRadius: "8px",
-  fontSize: "14px"
+  fontSize: "14px",
+  background: "white"
 };
 
 const saveButton: CSSProperties = {
@@ -568,5 +766,26 @@ const cellStyle: CSSProperties = {
   padding: "12px",
   borderBottom: "1px solid #eee"
 };
+
+const tableStyle: CSSProperties = {
+  width: "100%",
+  borderCollapse: "collapse",
+  marginTop: "15px",
+  textAlign: "right"
+};
+
+const lineStyle: CSSProperties = {
+  border: 0,
+  borderTop: "1px solid #eee",
+  margin: "20px 0"
+};
+
+function messageStyle(message: string): CSSProperties {
+  return {
+    marginTop: "18px",
+    color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
+    fontWeight: "bold"
+  };
+}
 
 export default App;
