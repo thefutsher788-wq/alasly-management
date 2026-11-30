@@ -774,18 +774,16 @@ const tableStyle: CSSProperties = {
   textAlign: "right"
 };
 
-const lineStyle: CSSProperties = {
-  border: 0,
-  borderTop: "1px solid #eee",
-  margin: "20px 0"
+const inputStyle: CSSProperties = {
+  display: "block",
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "12px",
+  marginTop: "8px",
+  marginBottom: "15px",
+  border: "1px solid #dce1e8",
+  borderRadius: "8px",
+  fontSize: "14px",
+  color: "#17243a",
+  background: "white"
 };
-
-function messageStyle(message: string): CSSProperties {
-  return {
-    marginTop: "18px",
-    color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
-    fontWeight: "bold"
-  };
-}
-
-export default App;
