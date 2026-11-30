@@ -1,23 +1,30 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import "./App.css";
 
 type Customer = {
-  id: string;
+  id: number;
   name: string;
-  phone: string;
-  car: string;
-  notes: string;
-  created_at: string;
+  phone: string | null;
+  address: string | null;
+  make: string | null;
+  model: string | null;
+  year: number | null;
+  plate_number: string | null;
 };
 
 function App() {
   const [activePage, setActivePage] = useState("الرئيسية");
   const [customers, setCustomers] = useState<Customer[]>([]);
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [car, setCar] = useState("");
-  const [notes, setNotes] = useState("");
+  const [address, setAddress] = useState("");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [year, setYear] = useState("");
+  const [plateNumber, setPlateNumber] = useState("");
+
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -42,15 +49,17 @@ function App() {
 
     try {
       const response = await fetch("/api/customers");
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error("تعذر تحميل العملاء");
+        throw new Error(data.details || data.error || "تعذر تحميل العملاء");
       }
 
-      const data = await response.json();
-      setCustomers(data);
-    } catch {
-      setMessage("تعذر الاتصال بقاعدة البيانات. تأكد من نشر السيرفر.");
+      setCustomers(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "تعذر الاتصال بقاعدة البيانات"
+      );
     } finally {
       setLoading(false);
     }
@@ -62,7 +71,7 @@ function App() {
     }
   }, [activePage]);
 
-  async function addCustomer(e: React.FormEvent<HTMLFormElement>) {
+  async function addCustomer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     if (!name.trim()) {
@@ -77,32 +86,44 @@ function App() {
       const response = await fetch("/api/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, car, notes }),
+        body: JSON.stringify({
+          name: name.trim(),
+          phone,
+          address,
+          make,
+          model,
+          year,
+          plate_number: plateNumber,
+        }),
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "حدث خطأ أثناء الحفظ");
+        throw new Error(result.details || result.error || "حدث خطأ أثناء الحفظ");
       }
 
       setName("");
       setPhone("");
-      setCar("");
-      setNotes("");
-      setMessage("تم حفظ العميل بنجاح ✅");
+      setAddress("");
+      setMake("");
+      setModel("");
+      setYear("");
+      setPlateNumber("");
+
+      setMessage("تم حفظ العميل والسيارة بنجاح ✅");
+
       await loadCustomers();
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "تعذر حفظ العميل"
       );
-    } finally {
       setLoading(false);
     }
   }
 
   const filteredCustomers = customers.filter((customer) =>
-    `${customer.name} ${customer.phone} ${customer.car}`
+    `${customer.name} ${customer.phone || ""} ${customer.make || ""} ${customer.model || ""} ${customer.plate_number || ""}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
@@ -308,17 +329,15 @@ function App() {
             borderRadius: "12px",
             marginTop: "25px"
           }}>
-            <h2 style={{ marginTop: 0 }}>👥 إدارة العملاء</h2>
+            <h2 style={{ marginTop: 0 }}>👥 إدارة العملاء والسيارات</h2>
             <p style={{ color: "#8993a2" }}>
-              تسجيل بيانات العملاء وحفظها في قاعدة بيانات الأصلي.
+              تسجيل بيانات العميل وربط سيارته بملفه في قاعدة بيانات الأصلي.
             </p>
 
             <form onSubmit={addCustomer}>
-              <div style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "15px"
-              }}>
+              <h3>بيانات العميل</h3>
+
+              <div style={formGrid}>
                 <label>
                   اسم العميل *
                   <input
@@ -341,52 +360,105 @@ function App() {
                 </label>
 
                 <label>
-                  السيارة
+                  العنوان
                   <input
-                    value={car}
-                    onChange={(e) => setCar(e.target.value)}
-                    placeholder="مثال: نيسان صني"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="عنوان العميل"
+                    style={inputStyle}
+                  />
+                </label>
+              </div>
+
+              <hr style={{
+                border: 0,
+                borderTop: "1px solid #eee",
+                margin: "20px 0"
+              }} />
+
+              <h3>بيانات السيارة</h3>
+
+              <div style={formGrid}>
+                <label>
+                  ماركة السيارة
+                  <input
+                    value={make}
+                    onChange={(e) => setMake(e.target.value)}
+                    placeholder="مثال: نيسان"
                     style={inputStyle}
                   />
                 </label>
 
                 <label>
-                  ملاحظات
+                  موديل السيارة
                   <input
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="ملاحظات عن العميل"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="مثال: صني"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  سنة الصنع
+                  <input
+                    type="number"
+                    min="1900"
+                    max="2100"
+                    value={year}
+                    onChange={(e) => setYear(e.target.value)}
+                    placeholder="مثال: 2020"
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  رقم اللوحة
+                  <input
+                    value={plateNumber}
+                    onChange={(e) => setPlateNumber(e.target.value)}
+                    placeholder="رقم لوحة السيارة"
                     style={inputStyle}
                   />
                 </label>
               </div>
 
               <button type="submit" disabled={loading} style={saveButton}>
-                {loading ? "جاري الحفظ..." : "حفظ العميل"}
+                {loading ? "جاري الحفظ..." : "حفظ العميل والسيارة"}
               </button>
             </form>
 
             {message && (
-              <p style={{ marginTop: "18px", color: "#b96718" }}>
+              <p style={{
+                marginTop: "18px",
+                color: message.includes("بنجاح") ? "#16834a" : "#c46b17",
+                fontWeight: "bold"
+              }}>
                 {message}
               </p>
             )}
 
-            <hr style={{ border: 0, borderTop: "1px solid #eee", margin: "25px 0" }} />
+            <hr style={{
+              border: 0,
+              borderTop: "1px solid #eee",
+              margin: "25px 0"
+            }} />
 
             <h3>قائمة العملاء ({customers.length})</h3>
 
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ابحث بالاسم أو رقم الهاتف أو السيارة"
+              placeholder="ابحث بالاسم أو الهاتف أو السيارة أو اللوحة"
               style={inputStyle}
             />
 
             {loading && <p>جاري تحميل البيانات...</p>}
 
             {!loading && filteredCustomers.length === 0 && (
-              <p style={{ color: "#8993a2" }}>لا يوجد عملاء مسجلون حتى الآن.</p>
+              <p style={{ color: "#8993a2" }}>
+                لا يوجد عملاء مسجلون حتى الآن.
+              </p>
             )}
 
             <div style={{ overflowX: "auto" }}>
@@ -398,7 +470,15 @@ function App() {
               }}>
                 <thead>
                   <tr style={{ background: "#f3f5f9" }}>
-                    {["اسم العميل", "رقم الهاتف", "السيارة", "ملاحظات"].map((title) => (
+                    {[
+                      "اسم العميل",
+                      "رقم الهاتف",
+                      "العنوان",
+                      "الماركة",
+                      "الموديل",
+                      "السنة",
+                      "رقم اللوحة"
+                    ].map((title) => (
                       <th key={title} style={cellStyle}>{title}</th>
                     ))}
                   </tr>
@@ -408,8 +488,11 @@ function App() {
                     <tr key={customer.id}>
                       <td style={cellStyle}>{customer.name}</td>
                       <td style={cellStyle}>{customer.phone || "-"}</td>
-                      <td style={cellStyle}>{customer.car || "-"}</td>
-                      <td style={cellStyle}>{customer.notes || "-"}</td>
+                      <td style={cellStyle}>{customer.address || "-"}</td>
+                      <td style={cellStyle}>{customer.make || "-"}</td>
+                      <td style={cellStyle}>{customer.model || "-"}</td>
+                      <td style={cellStyle}>{customer.year || "-"}</td>
+                      <td style={cellStyle}>{customer.plate_number || "-"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -453,7 +536,13 @@ function App() {
   );
 }
 
-const inputStyle: React.CSSProperties = {
+const formGrid: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+  gap: "15px"
+};
+
+const inputStyle: CSSProperties = {
   display: "block",
   width: "100%",
   boxSizing: "border-box",
@@ -465,7 +554,7 @@ const inputStyle: React.CSSProperties = {
   fontSize: "14px"
 };
 
-const saveButton: React.CSSProperties = {
+const saveButton: CSSProperties = {
   background: "#ed8c2f",
   color: "white",
   border: "none",
@@ -475,7 +564,7 @@ const saveButton: React.CSSProperties = {
   fontWeight: "bold"
 };
 
-const cellStyle: React.CSSProperties = {
+const cellStyle: CSSProperties = {
   padding: "12px",
   borderBottom: "1px solid #eee"
 };
